@@ -45,6 +45,7 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loadingExam, setLoadingExam] = useState(null); // { title, totalCount, durationMs }
   const [loadingStep, setLoadingStep] = useState(0);
+  const [showEasterEgg, setShowEasterEgg] = useState(false);
   const [visibleNavCount, setVisibleNavCount] = useState(0);
   const [previewCategory, setPreviewCategory] = useState('all');
   const [previewSearch, setPreviewSearch] = useState('');
@@ -54,6 +55,8 @@ export default function App() {
   const cardBodyRef = useRef(null);
   const loadingTimerRef = useRef(null);
   const loadingStepTimerRef = useRef(null);
+  const easterEggStartRef = useRef(null);
+  const easterEggEndRef = useRef(null);
   const resetTimerRef = useRef(null);
   const routeNavTimerRef = useRef(null);
 
@@ -117,6 +120,8 @@ export default function App() {
     return () => {
       if (loadingTimerRef.current) clearTimeout(loadingTimerRef.current);
       if (loadingStepTimerRef.current) clearInterval(loadingStepTimerRef.current);
+      if (easterEggStartRef.current) clearTimeout(easterEggStartRef.current);
+      if (easterEggEndRef.current) clearTimeout(easterEggEndRef.current);
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
       if (routeNavTimerRef.current) clearTimeout(routeNavTimerRef.current);
     };
@@ -158,6 +163,7 @@ export default function App() {
 
     const durationMs = Math.floor(3000 + Math.random() * 4000);
     setLoadingStep(0);
+    setShowEasterEgg(false);
     setLoadingExam({
       title,
       totalCount: baseQuestions.length,
@@ -166,6 +172,19 @@ export default function App() {
 
     if (loadingTimerRef.current) clearTimeout(loadingTimerRef.current);
     if (loadingStepTimerRef.current) clearInterval(loadingStepTimerRef.current);
+    if (easterEggStartRef.current) clearTimeout(easterEggStartRef.current);
+    if (easterEggEndRef.current) clearTimeout(easterEggEndRef.current);
+
+    // 50% chance easter egg for ~2 seconds during the loading screen
+    if (Math.random() < 0.5) {
+      const startAt = Math.min(900, Math.max(400, durationMs - 2200));
+      easterEggStartRef.current = setTimeout(() => {
+        setShowEasterEgg(true);
+        easterEggEndRef.current = setTimeout(() => {
+          setShowEasterEgg(false);
+        }, 2000);
+      }, startAt);
+    }
 
     loadingStepTimerRef.current = setInterval(() => {
       setLoadingStep((s) => (s < 2 ? s + 1 : s));
@@ -173,6 +192,7 @@ export default function App() {
 
     loadingTimerRef.current = setTimeout(() => {
       if (loadingStepTimerRef.current) clearInterval(loadingStepTimerRef.current);
+      setShowEasterEgg(false);
       setLoadingExam(null);
       setActiveExamId(examId);
       setExamTitle(title);
@@ -424,7 +444,9 @@ export default function App() {
         <div className="exam-loading-card">
           <div className="exam-loading-spinner" aria-hidden="true" />
           <h2 className="exam-loading-title">Preparing {loadingExam.title}</h2>
-          <p className="exam-loading-subtitle">{loadingMessages[loadingStep]}</p>
+          <p className={`exam-loading-subtitle ${showEasterEgg ? 'is-easter-egg' : ''}`}>
+            {showEasterEgg ? 'Hindi ka lang papasa, mananalo ka' : loadingMessages[loadingStep]}
+          </p>
           <div className="exam-loading-bar-track">
             <div
               className="exam-loading-bar-fill"

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { MatchingQuestion } from './MatchingQuestion';
 import { playSuccessDing, playWrongSound } from '../utils/sound';
 
@@ -11,7 +12,72 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
   const [submitted, setSubmitted] = useState(savedState?.submitted ?? false);
   // Whether the user has already recorded first-attempt score for this question
   const [hasScored, setHasScored] = useState(savedState?.hasScored ?? false);
-  const [zoomed, setZoomed] = useState(false);
+  const [zoomData, setZoomData] = useState(null); // { top, left, width, height, dx, dy, scale }
+  const [zoomActive, setZoomActive] = useState(false);
+  const imgRef = useRef(null);
+  const closeTimerRef = useRef(null);
+
+  const isTouchOrMobile = () => {
+    if (typeof window === 'undefined') return true;
+    return (
+      window.matchMedia('(hover: none), (pointer: coarse)').matches ||
+      window.innerWidth <= 768
+    );
+  };
+
+  const handleOpenZoom = () => {
+    if (isTouchOrMobile() || !imgRef.current) return;
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+
+    const rect = imgRef.current.getBoundingClientRect();
+    const scale = Math.min(
+      1.25,
+      (window.innerWidth * 0.92) / rect.width,
+      (window.innerHeight * 0.9) / rect.height
+    );
+    const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
+    const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
+
+    setZoomData({
+      top: rect.top,
+      left: rect.left,
+      width: rect.width,
+      height: rect.height,
+      dx,
+      dy,
+      scale
+    });
+    setZoomActive(false);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setZoomActive(true);
+      });
+    });
+  };
+
+  const handleCloseZoom = () => {
+    if (!zoomData || !zoomActive) return;
+    setZoomActive(false);
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      setZoomData(null);
+    }, 300);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!zoomData) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') handleCloseZoom();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomData, zoomActive]);
 
   const persist = (overrides) => {
     if (!onSaveState) return;
@@ -122,10 +188,12 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
         <>
           <figure className="itexam-exhibit-figure">
             <img
+              ref={imgRef}
               src={question.exhibit}
               alt={`Question ${question.id} Exhibit`}
               className="itexam-exhibit-img"
-              onClick={() => setZoomed(true)}
+              style={{ visibility: zoomData ? 'hidden' : 'visible' }}
+              onClick={handleOpenZoom}
               title="Click to enlarge"
             />
             {question.exhibitCaption && (
@@ -134,19 +202,33 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
               </figcaption>
             )}
           </figure>
-          {zoomed && (
-            <div
-              className="itexam-exhibit-lightbox"
-              onClick={() => setZoomed(false)}
-              role="dialog"
-              aria-label={`Question ${question.id} Exhibit enlarged`}
-            >
-              <img
-                src={question.exhibit}
-                alt={`Question ${question.id} Exhibit`}
-              />
-            </div>
-          )}
+          {zoomData &&
+            createPortal(
+              <div
+                className={`itexam-exhibit-lightbox ${zoomActive ? 'is-active' : ''}`}
+                onClick={handleCloseZoom}
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Question ${question.id} Exhibit enlarged`}
+              >
+                <img
+                  src={question.exhibit}
+                  alt={`Question ${question.id} Exhibit`}
+                  className="itexam-exhibit-lightbox-img"
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    top: `${zoomData.top}px`,
+                    left: `${zoomData.left}px`,
+                    width: `${zoomData.width}px`,
+                    height: `${zoomData.height}px`,
+                    transform: zoomActive
+                      ? `translate(${zoomData.dx}px, ${zoomData.dy}px) scale(${zoomData.scale})`
+                      : 'translate(0px, 0px) scale(1)'
+                  }}
+                />
+              </div>,
+              document.body
+            )}
         </>
       )}
 

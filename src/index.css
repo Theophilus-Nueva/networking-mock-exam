@@ -350,25 +350,36 @@ a:hover {
   cursor: zoom-in;
 }
 
+@media (hover: none), (pointer: coarse), (max-width: 768px) {
+  .itexam-exhibit-img {
+    cursor: default;
+  }
+}
+
 .itexam-exhibit-lightbox {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.78);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  z-index: 1000;
+  background: rgba(10, 15, 28, 0);
+  backdrop-filter: blur(0px);
+  z-index: 3000;
   cursor: zoom-out;
+  transition: background-color 280ms ease, backdrop-filter 280ms ease;
 }
 
-.itexam-exhibit-lightbox img {
-  max-width: 94vw;
-  max-height: 92vh;
+.itexam-exhibit-lightbox.is-active {
+  background: rgba(10, 15, 28, 0.84);
+  backdrop-filter: blur(2px);
+}
+
+.itexam-exhibit-lightbox-img {
+  position: fixed;
+  transform-origin: center center;
   background: #ffffff;
-  padding: 8px;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  cursor: default;
+  will-change: transform;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease;
 }
 
 .itexam-exhibit-caption {
@@ -2220,6 +2231,13 @@ a:hover {
   font-size: 14px;
   color: #57606a;
   min-height: 20px;
+  transition: color 0.2s ease;
+}
+
+.exam-loading-subtitle.is-easter-egg {
+  color: #1877b6;
+  font-weight: 600;
+  animation: home-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .exam-loading-bar-track {
