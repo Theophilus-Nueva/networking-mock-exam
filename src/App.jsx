@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { allQuestions, CATEGORIES } from './data/questions';
 import { QuestionCard } from './components/QuestionCard';
+import { renderFormattedText } from './utils/formatCommands';
 
 const STORAGE_KEY = 'ccna2_exam_sessions_v1';
 
@@ -679,7 +680,9 @@ export default function App() {
                         </span>
                       </div>
 
-                      <div className="home-bank-question">{q.question}</div>
+                      <div className="home-bank-question">
+                        {renderFormattedText(q.question, `bank-q-${q.id}`)}
+                      </div>
 
                       {isExpanded && (
                         <div
@@ -697,7 +700,9 @@ export default function App() {
                           {opts && opts.length > 0 && (
                             <ul className="home-bank-options">
                               {opts.map((opt, oIdx) => (
-                                <li key={oIdx}>{opt}</li>
+                                <li key={oIdx}>
+                                  {renderFormattedText(opt, `bank-opt-${q.id}-${oIdx}`)}
+                                </li>
                               ))}
                             </ul>
                           )}

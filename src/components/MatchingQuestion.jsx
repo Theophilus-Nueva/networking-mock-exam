@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { playSuccessDing, playWrongSound } from '../utils/sound';
+import { renderFormattedText } from '../utils/formatCommands';
 
 export function MatchingQuestion({ question, globalReveal, onUpdateScore, savedState, onSaveState }) {
   const isGrouped = question.matchingStyle === 'grouped';
@@ -355,7 +356,8 @@ export function MatchingQuestion({ question, globalReveal, onUpdateScore, savedS
             ))}
           </ul>
           <div className="immediate-wrong-explanation">
-            <strong>Explanation ({question.topic}):</strong> {question.explanation}
+            <strong>Explanation ({question.topic}):</strong>{' '}
+            {renderFormattedText(question.explanation, `m-${question.id}-wexp`)}
           </div>
         </div>
       )}
@@ -367,7 +369,9 @@ export function MatchingQuestion({ question, globalReveal, onUpdateScore, savedS
             <strong>Explanation:</strong> {question.topic}
             {allCompleted && <span className="correct-badge">✓ All Matched Correctly</span>}
           </div>
-          <div className="itexam-explanation-text">{question.explanation}</div>
+          <div className="itexam-explanation-text">
+            {renderFormattedText(question.explanation, `m-${question.id}-exp`)}
+          </div>
         </div>
       )}
     </div>

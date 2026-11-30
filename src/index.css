@@ -328,6 +328,42 @@ a:hover {
   overflow-x: auto;
 }
 
+/* Inline & Multi-Line Cisco IOS Configuration Commands */
+.ios-cmd {
+  display: inline-block;
+  font-family: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  font-size: 0.88em;
+  font-weight: 500;
+  line-height: 1.45;
+  background-color: #eef1f5;
+  color: #1f2328;
+  border: 1px solid #dde2e8;
+  border-radius: 5px;
+  padding: 1px 6px;
+  margin: 1px 0;
+  vertical-align: baseline;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.itexam-option-item.option-selected .ios-cmd {
+  background-color: #e5e7eb;
+  border-color: #d1d5db;
+  color: #111827;
+}
+
+.itexam-option-item.option-correct .ios-cmd {
+  background-color: #dcfce7;
+  border-color: #86efac;
+  color: #14532d;
+}
+
+.itexam-option-item.option-wrong .ios-cmd {
+  background-color: #fee2e2;
+  border-color: #fca5a5;
+  color: #7f1d1d;
+}
+
 /* Exhibit Figure */
 .itexam-exhibit-figure {
   margin: 10px auto 14px;

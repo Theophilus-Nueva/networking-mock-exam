@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { MatchingQuestion } from './MatchingQuestion';
 import { playSuccessDing, playWrongSound } from '../utils/sound';
+import { renderFormattedLine, renderFormattedText } from '../utils/formatCommands';
 
 export function QuestionCard({ question, globalReveal, onUpdateScore, savedState, onSaveState }) {
   const [activeCaseIndex, setActiveCaseIndex] = useState(savedState?.activeCaseIndex ?? 0);
@@ -177,7 +178,7 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
           ) : (
             <React.Fragment key={idx}>
               {idx > 0 && <br />}
-              {line}
+              {renderFormattedLine(line, `q-${question.id}-${idx}`)}
             </React.Fragment>
           )
         )}
@@ -289,12 +290,7 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
                     />
                   </div>
                   <div className="itexam-option-text">
-                    {optText.split('\n').map((line, lIdx) => (
-                      <React.Fragment key={lIdx}>
-                        {lIdx > 0 && <br />}
-                        {line}
-                      </React.Fragment>
-                    ))}
+                    {renderFormattedText(optText, `q-${question.id}-opt-${idx}`)}
                   </div>
                   <div className="itexam-option-status-icon">
                     {showAsCorrect && (
@@ -342,11 +338,17 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
                 ✗ Incorrect{wrongSelectedOptions.length > 0 ? `: "${wrongSelectedOptions.map((i) => activeOptions[i]).join('", "')}"` : ' Selection'}
               </div>
               <div className="immediate-wrong-explanation">
-                <strong>Explanation ({question.topic}):</strong> {question.explanation}
+                <strong>Explanation ({question.topic}):</strong>{' '}
+                {renderFormattedText(question.explanation, `q-${question.id}-wexp`)}
               </div>
               <div className="immediate-wrong-correct-hint">
                 <strong>Correct {activeAnswer.length > 1 ? 'Answers' : 'Answer'}:</strong>{' '}
-                {activeAnswer.map((aIdx) => activeOptions[aIdx]).join(' | ')}
+                {activeAnswer.map((aIdx, i) => (
+                  <React.Fragment key={aIdx}>
+                    {i > 0 && ' | '}
+                    {renderFormattedText(activeOptions[aIdx], `q-${question.id}-hint-${aIdx}`)}
+                  </React.Fragment>
+                ))}
               </div>
             </div>
           )}
@@ -361,12 +363,7 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
                 )}
               </div>
               <div className="itexam-explanation-text">
-                {question.explanation.split('\n').map((line, idx) => (
-                  <React.Fragment key={idx}>
-                    {idx > 0 && <br />}
-                    {line}
-                  </React.Fragment>
-                ))}
+                {renderFormattedText(question.explanation, `q-${question.id}-exp`)}
               </div>
             </div>
           )}
