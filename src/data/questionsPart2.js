@@ -489,23 +489,24 @@ export const questionsPart2 = [
   {
     id: 93,
     type: 'matching',
+    matchingStyle: 'connect',
     question: 'Match the purpose with its DHCP message type. (Not all options are used.)',
     items: [
-      { id: 'req', text: 'DHCPREQUEST' },
-      { id: 'nak', text: 'DHCPNAK' },
-      { id: 'off', text: 'DHCPOFFER' },
-      { id: 'disc', text: 'DHCPDISCOVER' },
-      { id: 'ack', text: 'DHCPACK' }
+      { id: 'req', letter: 'A', color: '#bbf7d0', textColor: '#14532d', text: 'DHCPREQUEST' },
+      { id: 'nak', letter: 'B', color: '#fce7f3', textColor: '#831843', text: 'DHCPNAK' },
+      { id: 'off', letter: 'C', color: '#e4eed8', textColor: '#365314', text: 'DHCPOFFER' },
+      { id: 'disc', letter: 'D', color: '#ddd6fe', textColor: '#4c1d95', text: 'DHCPDISCOVER' },
+      { id: 'ack', letter: 'E', color: '#fed7aa', textColor: '#7c2d12', text: 'DHCPACK' }
     ],
     targets: [
-      { id: 't1', prompt: 'A message that is used to locate any available DHCP server on a network', correctItemId: 'disc' },
+      { id: 't1', prompt: 'A message that is used to locate any available DHCP server on a network', correctItemId: 'req' },
       { id: 't2', prompt: 'A message is used by a server to finalize a successful lease with a client', correctItemId: 'ack' },
-      { id: 't3', prompt: 'A message that is used to acknowledge that the lease is successful', correctItemId: null },
-      { id: 't4', prompt: 'A message that is used to identify the explicit server and lease offer to accept', correctItemId: 'req' },
+      { id: 't3', prompt: 'A message that is used to acknowledge that the lease is successful', correctItemId: 'nak' },
+      { id: 't4', prompt: 'A message that is used to identify the explicit server and lease offer to accept', correctItemId: 'disc' },
       { id: 't5', prompt: 'A message that is used to suggest a lease to a client', correctItemId: 'off' }
     ],
     topic: 'Topic 7.1.3',
-    explanation: 'DHCPDISCOVER locates any available DHCP server on a network. DHCPOFFER suggests a lease to a client. DHCPREQUEST identifies the explicit server and lease offer to accept. DHCPACK is used by a server to finalize a successful lease with a client.'
+    explanation: 'Per the source PDF answer key:\n• A (DHCPREQUEST) → A message that is used to locate any available DHCP server on a network\n• B (DHCPNAK) → A message that is used to acknowledge that the lease is successful\n• C (DHCPOFFER) → A message that is used to suggest a lease to a client\n• D (DHCPDISCOVER) → A message that is used to identify the explicit server and lease offer to accept\n• E (DHCPACK) → A message is used by a server to finalize a successful lease with a client'
   },
   {
     id: 94,
