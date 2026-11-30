@@ -2,8 +2,16 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { allQuestions, CATEGORIES } from './data/questions';
 import { QuestionCard } from './components/QuestionCard';
 import { renderFormattedText } from './utils/formatCommands';
+import {
+  QUICK_TRAINING_SIZE,
+  loadQuestionWeights,
+  saveQuestionWeights,
+  computeNextWeight,
+  sampleQuickTrainingIds
+} from './utils/weights';
 
 const STORAGE_KEY = 'ccna2_exam_sessions_v1';
+const QUICK_TRAINING_ID = 'quick-training';
 
 const questionsById = new Map(allQuestions.map((q) => [q.id, q]));
 
@@ -21,7 +29,10 @@ function loadSessions() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    // Quick Training is ephemeral and never persisted
+    delete parsed[QUICK_TRAINING_ID];
+    return parsed;
   } catch {
     return {};
   }
@@ -29,7 +40,9 @@ function loadSessions() {
 
 function saveSessions(sessions) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+    const toPersist = { ...sessions };
+    delete toPersist[QUICK_TRAINING_ID];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
   } catch {
     // Ignore storage quota errors
   }
@@ -38,9 +51,13 @@ function saveSessions(sessions) {
 export default function App() {
   const [screen, setScreen] = useState('home'); // 'home' | 'exam'
   const [sessions, setSessions] = useState(() => loadSessions());
+  const [questionWeights, setQuestionWeights] = useState(() =>
+    loadQuestionWeights(allQuestions)
+  );
   const [activeExamId, setActiveExamId] = useState(null);
   const [examTitle, setExamTitle] = useState('All-Out Mock Exam');
   const [pendingReset, setPendingReset] = useState(null); // { examId, title, baseQuestions }
+  const [showExitQuickConfirm, setShowExitQuickConfirm] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
   const [resettingExamId, setResettingExamId] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -65,6 +82,11 @@ export default function App() {
   useEffect(() => {
     saveSessions(sessions);
   }, [sessions]);
+
+  // Persist adaptive question weights (0.01 - 1.00) to localStorage
+  useEffect(() => {
+    saveQuestionWeights(questionWeights);
+  }, [questionWeights]);
 
   const categoryCounts = useMemo(() => {
     const map = {};
@@ -128,13 +150,14 @@ export default function App() {
     };
   }, []);
 
-  const openExam = (examId, baseQuestions, title) => {
+  const openExam = (examId, baseQuestions, title, options = {}) => {
     if (routeLoading) return;
+    const expectedCount = options.expectedCount ?? baseQuestions.length;
     const existing = sessions[examId];
     const hasSavedSession =
       existing &&
       Array.isArray(existing.questionIds) &&
-      existing.questionIds.length === baseQuestions.length &&
+      existing.questionIds.length === expectedCount &&
       existing.questionIds.every((id) => questionsById.has(id));
 
     if (hasSavedSession) {
@@ -149,13 +172,16 @@ export default function App() {
       return;
     }
 
-    // No saved session yet: create shuffled session and show 3-7s RNG loading animation
-    const shuffledIds = shuffleArray(baseQuestions).map((q) => q.id);
+    // No saved session yet: generate question order and show 3-7s RNG loading animation
+    const nextIds = options.generateIds
+      ? options.generateIds()
+      : shuffleArray(baseQuestions).map((q) => q.id);
+
     setSessions((prev) => ({
       ...prev,
       [examId]: {
         sessionId: Date.now(),
-        questionIds: shuffledIds,
+        questionIds: nextIds,
         currentIndex: 0,
         scores: {},
         savedStates: {}
@@ -167,7 +193,7 @@ export default function App() {
     setShowEasterEgg(false);
     setLoadingExam({
       title,
-      totalCount: baseQuestions.length,
+      totalCount: nextIds.length,
       durationMs
     });
 
@@ -206,6 +232,63 @@ export default function App() {
     openExam('all-out', allQuestions, 'All-Out Mock Exam');
   };
 
+  const handleStartQuickTraining = () => {
+    if (routeLoading) return;
+    // Quick Training never resumes a saved session — always generates a fresh weighted-random 15-question set
+    const nextIds = sampleQuickTrainingIds(
+      allQuestions,
+      questionWeights,
+      QUICK_TRAINING_SIZE
+    );
+    setSessions((prev) => ({
+      ...prev,
+      [QUICK_TRAINING_ID]: {
+        sessionId: Date.now(),
+        questionIds: nextIds,
+        currentIndex: 0,
+        scores: {},
+        savedStates: {}
+      }
+    }));
+
+    const durationMs = Math.floor(3000 + Math.random() * 4000);
+    setLoadingStep(0);
+    setShowEasterEgg(false);
+    setLoadingExam({
+      title: 'Quick Training',
+      totalCount: nextIds.length,
+      durationMs
+    });
+
+    if (loadingTimerRef.current) clearTimeout(loadingTimerRef.current);
+    if (loadingStepTimerRef.current) clearInterval(loadingStepTimerRef.current);
+    if (easterEggStartRef.current) clearTimeout(easterEggStartRef.current);
+    if (easterEggEndRef.current) clearTimeout(easterEggEndRef.current);
+
+    if (Math.random() < 0.5) {
+      const startAt = Math.min(900, Math.max(400, durationMs - 2200));
+      easterEggStartRef.current = setTimeout(() => {
+        setShowEasterEgg(true);
+        easterEggEndRef.current = setTimeout(() => {
+          setShowEasterEgg(false);
+        }, 2000);
+      }, startAt);
+    }
+
+    loadingStepTimerRef.current = setInterval(() => {
+      setLoadingStep((s) => (s < 2 ? s + 1 : s));
+    }, Math.floor(durationMs / 3));
+
+    loadingTimerRef.current = setTimeout(() => {
+      if (loadingStepTimerRef.current) clearInterval(loadingStepTimerRef.current);
+      setShowEasterEgg(false);
+      setLoadingExam(null);
+      setActiveExamId(QUICK_TRAINING_ID);
+      setExamTitle('Quick Training');
+      setScreen('exam');
+    }, durationMs);
+  };
+
   const handleStartCategory = (cat) => {
     if (resettingExamId === cat.id) return;
     const list = allQuestions.filter((q) => q.category === cat.id);
@@ -231,10 +314,13 @@ export default function App() {
       setSessions((prev) => {
         const next = { ...prev };
         if (isInsideExam) {
-          // Resetting inside active exam: re-randomize immediately
+          const nextIds =
+            examId === QUICK_TRAINING_ID
+              ? sampleQuickTrainingIds(allQuestions, questionWeights, QUICK_TRAINING_SIZE)
+              : shuffleArray(baseQuestions).map((q) => q.id);
           next[examId] = {
             sessionId: Date.now(),
-            questionIds: shuffleArray(baseQuestions).map((q) => q.id),
+            questionIds: nextIds,
             currentIndex: 0,
             scores: {},
             savedStates: {}
@@ -249,27 +335,45 @@ export default function App() {
     }, delayMs);
   };
 
-  // Close reset modal on Escape key
+  // Close modals on Escape key
   useEffect(() => {
-    if (!pendingReset) return;
+    if (!pendingReset && !showExitQuickConfirm) return;
     const onEsc = (e) => {
       if (e.key === 'Escape') {
         setPendingReset(null);
+        setShowExitQuickConfirm(false);
       }
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [pendingReset]);
+  }, [pendingReset, showExitQuickConfirm]);
 
-  const handleReturnHome = () => {
+  const navigateBackHome = (discardQuickTraining = false) => {
     if (routeLoading) return;
     setMobileNavOpen(false);
+    setShowExitQuickConfirm(false);
     setRouteLoading(true);
     if (routeNavTimerRef.current) clearTimeout(routeNavTimerRef.current);
     routeNavTimerRef.current = setTimeout(() => {
+      if (discardQuickTraining) {
+        setSessions((prev) => {
+          const next = { ...prev };
+          delete next[QUICK_TRAINING_ID];
+          return next;
+        });
+      }
       setScreen('home');
       setRouteLoading(false);
     }, 250);
+  };
+
+  const handleReturnHome = () => {
+    if (routeLoading) return;
+    if (activeExamId === QUICK_TRAINING_ID) {
+      setShowExitQuickConfirm(true);
+      return;
+    }
+    navigateBackHome(false);
   };
 
   const activeSession = activeExamId ? sessions[activeExamId] : null;
@@ -309,6 +413,13 @@ export default function App() {
         scores: { ...session.scores, [questionId]: isFirstTryCorrect }
       };
     });
+  };
+
+  const handleRecordAttempt = (questionId, isCorrect) => {
+    setQuestionWeights((prev) => ({
+      ...prev,
+      [questionId]: computeNextWeight(prev[questionId], isCorrect)
+    }));
   };
 
   const handleSaveState = (questionId, nextState) => {
@@ -427,6 +538,41 @@ export default function App() {
     </div>
   );
 
+  const exitQuickTrainingModal = showExitQuickConfirm && (
+    <div
+      className="confirm-modal-backdrop"
+      onClick={() => setShowExitQuickConfirm(false)}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="exit-qt-title"
+    >
+      <div className="confirm-modal-box" onClick={(e) => e.stopPropagation()}>
+        <h3 id="exit-qt-title" className="confirm-modal-title">
+          Exit Quick Training?
+        </h3>
+        <p className="confirm-modal-text">
+          Quick Training sessions are not saved. Leaving now will end this run and generate a fresh set of {QUICK_TRAINING_SIZE} weighted questions next time.
+        </p>
+        <div className="confirm-modal-actions">
+          <button
+            type="button"
+            className="confirm-modal-cancel"
+            onClick={() => setShowExitQuickConfirm(false)}
+          >
+            Stay
+          </button>
+          <button
+            type="button"
+            className="confirm-modal-danger"
+            onClick={() => navigateBackHome(true)}
+          >
+            Exit Session
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   const topRouteBar = routeLoading && (
     <div className="top-route-loader" aria-hidden="true">
       <div className="top-route-loader-bar" />
@@ -461,6 +607,8 @@ export default function App() {
 
   if (screen === 'home' || !currentQuestion) {
     const allOutProgress = getExamProgress('all-out', allQuestions.length);
+    const quickTrainingTotal = Math.min(QUICK_TRAINING_SIZE, allQuestions.length);
+    const highPriorityCount = Object.values(questionWeights).filter((w) => w >= 0.85).length;
 
     return (
       <div className="home-shell custom-scroll">
@@ -470,60 +618,90 @@ export default function App() {
             <span className="home-eyebrow">CCNA 2 v7.0 · SRWE</span>
             <h1 className="home-title">Choose what to practice</h1>
             <p className="home-subtitle">
-              Pick a category below, or take the full all-out mock exam covering all {allQuestions.length} questions.
+              Pick a category below, run an adaptive Quick Training session, or take the full all-out mock exam covering all {allQuestions.length} questions.
             </p>
           </div>
 
-          {/* Featured All-Out Mock Exam Card */}
-          <div className={`home-allout-card ${resettingExamId === 'all-out' ? 'is-resetting' : ''}`}>
-            <div className="home-allout-info">
-              <div className="home-allout-badge">Full Mock Exam</div>
-              <h2 className="home-allout-title">All-Out Mock Exam</h2>
-              <p className="home-allout-desc">
-                Test yourself across every module (Modules 1–16) — all {allQuestions.length} questions in one session.
-              </p>
+          {/* Top Featured Layer: All-Out Mock Exam + Unique Quick Training Card */}
+          <div className="home-hero-grid">
+            {/* Featured All-Out Mock Exam Card */}
+            <div className={`home-allout-card ${resettingExamId === 'all-out' ? 'is-resetting' : ''}`}>
+              <div className="home-allout-info">
+                <div className="home-allout-badge">Full Mock Exam</div>
+                <h2 className="home-allout-title">All-Out Mock Exam</h2>
+                <p className="home-allout-desc">
+                  All {allQuestions.length} questions across Modules 1–16 in one saved session.
+                </p>
 
-              <div className="home-allout-progress">
-                <div className="home-allout-progress-meta">
-                  <span>{allOutProgress.answered} / {allOutProgress.total} completed</span>
-                  <strong>{allOutProgress.percent}%</strong>
+                <div className="home-allout-progress">
+                  <div className="home-allout-progress-meta">
+                    <span>{allOutProgress.answered} / {allOutProgress.total} completed</span>
+                    <strong>{allOutProgress.percent}%</strong>
+                  </div>
+                  <div className="home-allout-progress-track">
+                    <div
+                      className="home-allout-progress-fill"
+                      style={{ width: `${allOutProgress.percent}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="home-allout-progress-track">
-                  <div
-                    className="home-allout-progress-fill"
-                    style={{ width: `${allOutProgress.percent}%` }}
-                  />
-                </div>
+              </div>
+
+              <div className="home-allout-actions">
+                <button
+                  type="button"
+                  className="home-allout-btn"
+                  onClick={handleStartAllOut}
+                >
+                  {allOutProgress.hasSession
+                    ? `Continue (${allOutProgress.percent}%) →`
+                    : `Start All-Out (${allQuestions.length}) →`}
+                </button>
+                {allOutProgress.hasSession && (
+                  <button
+                    type="button"
+                    className="home-allout-reset-btn"
+                    disabled={resettingExamId === 'all-out'}
+                    onClick={(e) => requestResetExamSession('all-out', 'All-Out Mock Exam', null, e)}
+                  >
+                    {resettingExamId === 'all-out' ? (
+                      <span className="btn-spinner-wrap">
+                        <span className="btn-inline-spinner btn-inline-spinner-light" aria-hidden="true" />
+                        Resetting...
+                      </span>
+                    ) : (
+                      'Reset Progress'
+                    )}
+                  </button>
+                )}
               </div>
             </div>
 
-            <div className="home-allout-actions">
+            {/* Unique Quick Training Adaptive Card */}
+            <div className="home-quicktrain-card">
+              <div className="home-quicktrain-top">
+                <span className="home-quicktrain-badge">Adaptive Review</span>
+                <span className="home-quicktrain-size">{quickTrainingTotal} Questions</span>
+              </div>
+
+              <h2 className="home-quicktrain-title">Quick Training</h2>
+              <p className="home-quicktrain-desc">
+                Smartly samples {quickTrainingTotal} questions weighted toward your missed and unmastered topics. Fresh set every run.
+              </p>
+
+              <div className="home-quicktrain-meta">
+                {highPriorityCount > 0
+                  ? `${highPriorityCount} missed ${highPriorityCount === 1 ? 'question' : 'questions'} prioritized`
+                  : 'Adapts automatically as you answer'}
+              </div>
+
               <button
                 type="button"
-                className="home-allout-btn"
-                onClick={handleStartAllOut}
+                className="home-quicktrain-btn"
+                onClick={handleStartQuickTraining}
               >
-                {allOutProgress.hasSession
-                  ? `Continue (${allOutProgress.percent}%) →`
-                  : `Start All-Out (${allQuestions.length}) →`}
+                Start Quick Training →
               </button>
-              {allOutProgress.hasSession && (
-                <button
-                  type="button"
-                  className="home-allout-reset-btn"
-                  disabled={resettingExamId === 'all-out'}
-                  onClick={(e) => requestResetExamSession('all-out', 'All-Out Mock Exam', null, e)}
-                >
-                  {resettingExamId === 'all-out' ? (
-                    <span className="btn-spinner-wrap">
-                      <span className="btn-inline-spinner btn-inline-spinner-light" aria-hidden="true" />
-                      Resetting...
-                    </span>
-                  ) : (
-                    'Reset Progress'
-                  )}
-                </button>
-              )}
             </div>
           </div>
 
@@ -727,7 +905,7 @@ export default function App() {
   }
 
   const activeBaseQuestions =
-    activeExamId === 'all-out'
+    activeExamId === 'all-out' || activeExamId === QUICK_TRAINING_ID
       ? allQuestions
       : allQuestions.filter((q) => q.category === activeExamId);
 
@@ -746,29 +924,33 @@ export default function App() {
             >
               ← Home
             </button>
-            <span className="gizmo-exam-badge">{examTitle}</span>
+            <span className={`gizmo-exam-badge ${activeExamId === QUICK_TRAINING_ID ? 'is-quicktrain' : ''}`}>
+              {examTitle}
+            </span>
             <span className="gizmo-progress-label">
               Question <strong>{currentIndex + 1}</strong> of {totalQuestions}
             </span>
           </div>
 
           <div className="gizmo-topbar-right">
-            <button
-              type="button"
-              className="gizmo-home-btn"
-              disabled={resettingExamId === activeExamId}
-              onClick={() => requestResetExamSession(activeExamId, examTitle, activeBaseQuestions)}
-              title="Reset and reshuffle this exam"
-            >
-              {resettingExamId === activeExamId ? (
-                <span className="btn-spinner-wrap">
-                  <span className="btn-inline-spinner" aria-hidden="true" />
-                  Resetting...
-                </span>
-              ) : (
-                'Reset'
-              )}
-            </button>
+            {activeExamId !== QUICK_TRAINING_ID && (
+              <button
+                type="button"
+                className="gizmo-home-btn"
+                disabled={resettingExamId === activeExamId}
+                onClick={() => requestResetExamSession(activeExamId, examTitle, activeBaseQuestions)}
+                title="Reset and reshuffle this exam"
+              >
+                {resettingExamId === activeExamId ? (
+                  <span className="btn-spinner-wrap">
+                    <span className="btn-inline-spinner" aria-hidden="true" />
+                    Resetting...
+                  </span>
+                ) : (
+                  'Reset'
+                )}
+              </button>
+            )}
             <button
               type="button"
               className="gizmo-mobile-nav-btn"
@@ -798,6 +980,7 @@ export default function App() {
               question={currentQuestion}
               globalReveal={false}
               onUpdateScore={handleUpdateScore}
+              onRecordAttempt={handleRecordAttempt}
               savedState={savedStates[currentQuestion.id]}
               onSaveState={(state) => handleSaveState(currentQuestion.id, state)}
             />
@@ -887,6 +1070,7 @@ export default function App() {
         </div>
       </aside>
       {resetModal}
+      {exitQuickTrainingModal}
     </div>
   );
 }

@@ -4,7 +4,14 @@ import { MatchingQuestion } from './MatchingQuestion';
 import { playSuccessDing, playWrongSound } from '../utils/sound';
 import { renderFormattedLine, renderFormattedText } from '../utils/formatCommands';
 
-export function QuestionCard({ question, globalReveal, onUpdateScore, savedState, onSaveState }) {
+export function QuestionCard({
+  question,
+  globalReveal,
+  onUpdateScore,
+  onRecordAttempt,
+  savedState,
+  onSaveState
+}) {
   const [activeCaseIndex, setActiveCaseIndex] = useState(savedState?.activeCaseIndex ?? 0);
 
   // Selected option indices
@@ -143,6 +150,10 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
       playWrongSound();
     }
 
+    if (onRecordAttempt) {
+      onRecordAttempt(question.id, isCompletedCorrectly);
+    }
+
     const nextHasScored = true;
     if (!hasScored) {
       setHasScored(true);
@@ -256,6 +267,7 @@ export function QuestionCard({ question, globalReveal, onUpdateScore, savedState
           question={question}
           globalReveal={globalReveal}
           onUpdateScore={onUpdateScore}
+          onRecordAttempt={onRecordAttempt}
           savedState={savedState}
           onSaveState={onSaveState}
         />

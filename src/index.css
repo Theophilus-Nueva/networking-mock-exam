@@ -1494,18 +1494,111 @@ a:hover {
   line-height: 1.5;
 }
 
+/* Top Featured Hero Layer (All-Out + Unique Quick Training) */
+.home-hero-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 16px;
+  margin-bottom: 30px;
+  align-items: stretch;
+}
+
 /* Featured All-Out Mock Exam Card */
 .home-allout-card {
   display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 26px;
+  border-radius: 14px;
+  background-color: #1877b6;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(24, 119, 182, 0.16);
+}
+
+/* Unique Quick Training Card */
+.home-quicktrain-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 24px 24px;
+  border-radius: 14px;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+}
+
+.home-quicktrain-top {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 24px 28px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #1877b6 0%, #0f4c81 100%);
+  gap: 8px;
+}
+
+.home-quicktrain-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fcd34d;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.home-quicktrain-size {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.home-quicktrain-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
   color: #ffffff;
-  box-shadow: 0 6px 20px rgba(24, 119, 182, 0.22);
-  margin-bottom: 30px;
+}
+
+.home-quicktrain-desc {
+  font-size: 13.5px;
+  margin: 0;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.home-quicktrain-meta {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fcd34d;
+}
+
+.home-quicktrain-btn {
+  margin-top: 4px;
+  width: 100%;
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  background-color: #fbbf24;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.home-quicktrain-btn:hover {
+  background-color: #f59e0b;
+}
+
+.gizmo-exam-badge.is-quicktrain {
+  color: #b45309;
+  background-color: #fef3c7;
 }
 
 .home-allout-badge {
@@ -1536,9 +1629,9 @@ a:hover {
 }
 
 .home-allout-btn {
-  flex-shrink: 0;
-  padding: 12px 22px;
-  font-size: 14.5px;
+  flex: 1;
+  padding: 11px 18px;
+  font-size: 14px;
   font-weight: 700;
   color: #0f4c81;
   background-color: #ffffff;
@@ -1546,12 +1639,11 @@ a:hover {
   border-radius: 9px;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  transition: background-color 0.12s ease;
 }
 
 .home-allout-btn:hover {
   background-color: #f0f7fc;
-  transform: translateY(-1px);
 }
 
 .home-allout-info {
@@ -1561,7 +1653,6 @@ a:hover {
 
 .home-allout-progress {
   margin-top: 14px;
-  max-width: 380px;
 }
 
 .home-allout-progress-meta {
@@ -1588,21 +1679,22 @@ a:hover {
 
 .home-allout-actions {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: stretch;
   gap: 8px;
   flex-shrink: 0;
 }
 
 .home-allout-reset-btn {
-  padding: 6px 12px;
-  font-size: 12px;
+  padding: 10px 14px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.92);
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 7px;
+  border-radius: 9px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .home-allout-reset-btn:hover {
@@ -2382,7 +2474,13 @@ a:hover {
   animation: home-fade-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.home-enter .home-allout-card {
+@media (max-width: 768px) {
+  .home-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.home-enter .home-hero-grid {
   animation: home-fade-up 320ms cubic-bezier(0.22, 1, 0.36, 1) 45ms both;
 }
 

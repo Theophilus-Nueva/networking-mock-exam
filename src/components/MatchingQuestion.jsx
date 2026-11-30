@@ -2,7 +2,14 @@ import React, { useState } from 'react';
 import { playSuccessDing, playWrongSound } from '../utils/sound';
 import { renderFormattedText } from '../utils/formatCommands';
 
-export function MatchingQuestion({ question, globalReveal, onUpdateScore, savedState, onSaveState }) {
+export function MatchingQuestion({
+  question,
+  globalReveal,
+  onUpdateScore,
+  onRecordAttempt,
+  savedState,
+  onSaveState
+}) {
   const isGrouped = question.matchingStyle === 'grouped';
 
   // Selected source item for click-to-place or drag
@@ -135,6 +142,10 @@ export function MatchingQuestion({ question, globalReveal, onUpdateScore, savedS
       playSuccessDing();
     } else {
       playWrongSound();
+    }
+
+    if (onRecordAttempt) {
+      onRecordAttempt(question.id, allCorrect);
     }
 
     if (!hasScored) {
