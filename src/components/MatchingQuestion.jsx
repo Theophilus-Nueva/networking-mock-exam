@@ -14,6 +14,7 @@ const PASTEL_PALETTE = [
 
 export function MatchingQuestion({
   question,
+  choiceOrder,
   globalReveal,
   onUpdateScore,
   onRecordAttempt,
@@ -51,14 +52,53 @@ export function MatchingQuestion({
     });
   };
 
-  // Enrich every source item with letter (A, B, C...) & pastel palette
-  const styledItems = question.items.map((it, idx) => {
+  // Apply saved randomized order for items, targets, and groups if provided
+  const orderedItems = (() => {
+    if (
+      Array.isArray(choiceOrder?.itemIds) &&
+      choiceOrder.itemIds.length === question.items.length
+    ) {
+      const byId = new Map(question.items.map((it) => [it.id, it]));
+      const mapped = choiceOrder.itemIds.map((id) => byId.get(id)).filter(Boolean);
+      if (mapped.length === question.items.length) return mapped;
+    }
+    return question.items;
+  })();
+
+  const orderedTargets = (() => {
+    if (!Array.isArray(question.targets)) return [];
+    if (
+      Array.isArray(choiceOrder?.targetIds) &&
+      choiceOrder.targetIds.length === question.targets.length
+    ) {
+      const byId = new Map(question.targets.map((t) => [t.id, t]));
+      const mapped = choiceOrder.targetIds.map((id) => byId.get(id)).filter(Boolean);
+      if (mapped.length === question.targets.length) return mapped;
+    }
+    return question.targets;
+  })();
+
+  const orderedGroups = (() => {
+    if (!Array.isArray(question.groups)) return [];
+    if (
+      Array.isArray(choiceOrder?.groupIds) &&
+      choiceOrder.groupIds.length === question.groups.length
+    ) {
+      const byId = new Map(question.groups.map((g) => [g.id, g]));
+      const mapped = choiceOrder.groupIds.map((id) => byId.get(id)).filter(Boolean);
+      if (mapped.length === question.groups.length) return mapped;
+    }
+    return question.groups;
+  })();
+
+  // Enrich every source item with sequential letter (A, B, C...) & pastel palette
+  const styledItems = orderedItems.map((it, idx) => {
     const palette = PASTEL_PALETTE[idx % PASTEL_PALETTE.length];
     return {
       ...it,
-      letter: it.letter || String.fromCharCode(65 + idx),
-      color: it.color || palette.color,
-      textColor: it.textColor || palette.textColor
+      letter: String.fromCharCode(65 + idx),
+      color: palette.color,
+      textColor: palette.textColor
     };
   });
 
@@ -324,7 +364,7 @@ export function MatchingQuestion({
 
             {/* Right Column: Grouped Target Boxes */}
             <div className="connect-col-right">
-              {question.groups.map((group) => (
+              {orderedGroups.map((group) => (
                 <div key={group.id} className="connect-group-box">
                   <div className="connect-group-title">{group.label}</div>
                   <div className="connect-group-slots">
@@ -396,10 +436,10 @@ export function MatchingQuestion({
         ) : (
           /* Paired 2-Column Grid so Left & Right Cards Always Match Width & Height */
           Array.from({
-            length: Math.max(styledItems.length, question.targets.length)
+            length: Math.max(styledItems.length, orderedTargets.length)
           }).map((_, rowIdx) => {
             const item = styledItems[rowIdx];
-            const target = question.targets[rowIdx];
+            const target = orderedTargets[rowIdx];
             const isSelected = item && selectedItemId === item.id;
             const isConnected = item && placedItemIds.has(item.id);
 

@@ -24,6 +24,46 @@ function shuffleArray(arr) {
   return copy;
 }
 
+function buildChoiceOrders(questionIds) {
+  const orders = {};
+  for (const id of questionIds) {
+    const q = questionsById.get(id);
+    if (!q) continue;
+
+    if (q.type === 'matching') {
+      // Keep sequential "Step 1..N" / "step 1..N" source labels in order, shuffle all other items
+      const isStepItems =
+        Array.isArray(q.items) &&
+        q.items.length > 0 &&
+        q.items.every((it) => /^step\s+\d+$/i.test(it.text.trim()));
+      const itemIds = isStepItems
+        ? q.items.map((it) => it.id)
+        : shuffleArray(q.items.map((it) => it.id));
+
+      if (q.matchingStyle === 'grouped' && Array.isArray(q.groups)) {
+        orders[id] = {
+          itemIds,
+          groupIds: shuffleArray(q.groups.map((g) => g.id))
+        };
+      } else if (Array.isArray(q.targets)) {
+        orders[id] = {
+          itemIds,
+          targetIds: shuffleArray(q.targets.map((t) => t.id))
+        };
+      }
+    } else if (Array.isArray(q.cases) && q.cases.length > 0) {
+      orders[id] = {
+        cases: q.cases.map((c) =>
+          shuffleArray(c.options.map((_, idx) => idx))
+        )
+      };
+    } else if (Array.isArray(q.options)) {
+      orders[id] = shuffleArray(q.options.map((_, idx) => idx));
+    }
+  }
+  return orders;
+}
+
 function loadSessions() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -182,6 +222,7 @@ export default function App() {
       [examId]: {
         sessionId: Date.now(),
         questionIds: nextIds,
+        choiceOrders: buildChoiceOrders(nextIds),
         currentIndex: 0,
         scores: {},
         savedStates: {}
@@ -245,6 +286,7 @@ export default function App() {
       [QUICK_TRAINING_ID]: {
         sessionId: Date.now(),
         questionIds: nextIds,
+        choiceOrders: buildChoiceOrders(nextIds),
         currentIndex: 0,
         scores: {},
         savedStates: {}
@@ -321,6 +363,7 @@ export default function App() {
           next[examId] = {
             sessionId: Date.now(),
             questionIds: nextIds,
+            choiceOrders: buildChoiceOrders(nextIds),
             currentIndex: 0,
             scores: {},
             savedStates: {}
@@ -978,6 +1021,7 @@ export default function App() {
             <QuestionCard
               key={`${activeExamId}-${activeSession?.sessionId ?? 0}-${currentQuestion.id}`}
               question={currentQuestion}
+              choiceOrder={activeSession?.choiceOrders?.[currentQuestion.id]}
               globalReveal={false}
               onUpdateScore={handleUpdateScore}
               onRecordAttempt={handleRecordAttempt}

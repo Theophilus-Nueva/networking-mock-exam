@@ -6,6 +6,7 @@ import { renderFormattedLine, renderFormattedText } from '../utils/formatCommand
 
 export function QuestionCard({
   question,
+  choiceOrder,
   globalReveal,
   onUpdateScore,
   onRecordAttempt,
@@ -106,8 +107,22 @@ export function QuestionCard({
     ? question.cases[activeCaseIndex].answer
     : question.answer;
 
+  const displayOptionIndices = (() => {
+    if (!Array.isArray(activeOptions)) return [];
+    const candidate = hasCases ? choiceOrder?.cases?.[activeCaseIndex] : choiceOrder;
+    if (
+      Array.isArray(candidate) &&
+      candidate.length === activeOptions.length &&
+      candidate.every((i) => typeof i === 'number' && i >= 0 && i < activeOptions.length)
+    ) {
+      return candidate;
+    }
+    return activeOptions.map((_, idx) => idx);
+  })();
+
   const isMulti = question.type === 'multiple';
   const maxSelections = question.chooseCount || (activeAnswer ? activeAnswer.length : 1);
+  const requiredSelections = isMulti ? maxSelections : 1;
 
   const handleCaseChange = (idx) => {
     setActiveCaseIndex(idx);
@@ -141,7 +156,7 @@ export function QuestionCard({
     selectedOptions.every((selIdx) => activeAnswer.includes(selIdx));
 
   const handleSubmit = () => {
-    if (selectedOptions.length === 0 || submitted) return;
+    if (selectedOptions.length < requiredSelections || submitted) return;
     setSubmitted(true);
 
     if (isCompletedCorrectly) {
@@ -265,6 +280,7 @@ export function QuestionCard({
       {question.type === 'matching' ? (
         <MatchingQuestion
           question={question}
+          choiceOrder={choiceOrder}
           globalReveal={globalReveal}
           onUpdateScore={onUpdateScore}
           onRecordAttempt={onRecordAttempt}
@@ -274,7 +290,8 @@ export function QuestionCard({
       ) : (
         <>
           <ul className="itexam-options-list">
-            {activeOptions.map((optText, idx) => {
+            {displayOptionIndices.map((idx) => {
+              const optText = activeOptions[idx];
               const isSelected = selectedOptions.includes(idx);
               const isCorrect = activeAnswer.includes(idx);
               const showAsCorrect = isRevealed && isCorrect;
@@ -328,7 +345,7 @@ export function QuestionCard({
                 type="button"
                 className="itexam-submit-btn"
                 onClick={handleSubmit}
-                disabled={selectedOptions.length === 0}
+                disabled={selectedOptions.length < requiredSelections}
               >
                 Submit Answer
               </button>
